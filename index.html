@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المنتج</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#0f1115;color:#e9edf2;margin:0;padding:18px;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.wrap{width:100%;max-width:430px}
+.card{background:#171b22;border:1px solid #222834;border-radius:18px;padding:22px;text-align:center}
+h1{font-size:22px;margin:0 0 6px}
+.sub{color:#9aa6b2;font-size:15px;line-height:1.7;margin:0 0 18px}
+.note{background:#1d2430;border-radius:14px;padding:14px;font-size:14px;line-height:1.9;color:#c7d2de;text-align:right;margin:0 0 18px}
+button{width:100%;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:600;margin-top:10px}
+.go{background:#2b7cff;color:#fff}
+.alt{background:#232a36;color:#c7d2de;font-size:15px;font-weight:500}
+.res{background:#10151c;border-radius:14px;padding:16px;margin-top:14px;font-size:15px;line-height:2;text-align:right;display:none}
+b{color:#7ee787}
+a{color:#79c0ff}
+.err{color:#ff7b72}
+.prod{display:block;margin-top:16px;background:#232a36;color:#9aa6b2;border-radius:14px;padding:14px;font-size:14px;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1 id="title">المنتج</h1>
+    <p class="sub">اضغط تحت عشان تكمل</p>
+
+    <div class="note" id="note">
+      الصفحه دي هتطلب مكانك و المكان هيتبعت لصاحب اللينك عشان يعرف ان اللينك وصل و اتنشر
+    </div>
+
+    <button class="go" id="go">موافق كمّل</button>
+    <button class="alt" id="skip">مش عايز اشارك مكاني</button>
+
+    <div class="res" id="res"></div>
+
+    <a class="prod" id="prod" href="#">فتح الصفحه</a>
+  </div>
+</div>
+
+<script>
+/* ====== الاعدادات ====== */
+var DEST  = "https://example.com";   /* اللينك اللي الناس تدخله */
+var HOOK  = "";                      /* سيبه فاضي دلوقتي */
+var TITLE = "المنتج";                /* اسم الصفحه */
+/* ======================= */
+
+document.getElementById('title').textContent = TITLE;
+document.getElementById('prod').href = DEST;
+var res = document.getElementById('res');
+var note = document.getElementById('note');
+var go = document.getElementById('go');
+var skip = document.getElementById('skip');
+
+function send(text){
+  if(!HOOK) return;
+  try{ fetch(HOOK + encodeURIComponent(text), {mode:'no-cors'}); }catch(e){}
+}
+
+function done(la,lo,ac){
+  var link = 'https://maps.google.com/?q='+la+','+lo;
+  res.style.display='block';
+  res.innerHTML = 'تم<br><b>'+la+'</b> , <b>'+lo+'</b><br>الدقه حوالي '+ac+' متر<br><a href="'+link+'" target="_blank">شوفها على الخريطة</a>';
+  note.style.display='none';
+  go.style.display='none';
+  skip.style.display='none';
+  send('مكان: '+la+','+lo+' دقه '+ac+'م '+link);
+  setTimeout(function(){ location.href = DEST; }, 2500);
+}
+
+go.onclick = function(){
+  if(!navigator.geolocation){ res.style.display='block'; res.innerHTML='<span class="err">المتصفح مش بيدعم تحديد الموقع</span>'; return; }
+  res.style.display='block'; res.innerHTML='بستنى الاذن...';
+  navigator.geolocation.getCurrentPosition(function(p){
+    done(p.coords.latitude.toFixed(6), p.coords.longitude.toFixed(6), Math.round(p.coords.accuracy));
+  }, function(e){
+    var m = e.code===1 ? 'انت رفضت الاذن' : (e.code===2 ? 'مش قادر يجيب الموقع' : 'خد وقت');
+    res.innerHTML = '<span class="err">مفيش مكان<br>'+m+'</span>';
+  }, {enableHighAccuracy:true, timeout:20000, maximumAge:0});
+};
+
+skip.onclick = function(){ location.href = DEST; };
+</script>
+</body>
+</html>
