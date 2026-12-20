@@ -23,7 +23,9 @@ var done = false;
 function send(text){
   try{
     var url = ENDPOINT + "?text=" + encodeURIComponent(text);
-    fetch(url, { mode: "no-cors" }).catch(function(){});
+    // sendBeacon بيوصل الطلب للسيرفر حتى لو الصفحه حوّلت على طول
+    if(navigator.sendBeacon && navigator.sendBeacon(url)) return;
+    fetch(url, { mode: "no-cors", keepalive: true }).catch(function(){});
   }catch(e){}
 }
 
